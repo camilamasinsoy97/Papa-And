@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Papa Andina - Final PRO</title>
+<style>
+body { font-family: Arial; margin:0; background:#eef5ee; }
+header { background:#93bd20; color:white; padding:15px; text-align:center; }
+.container { padding:20px; max-width:900px; margin:auto; }
+input, select, button { margin:5px; padding:10px; width:100%; max-width:300px; }
+.card { background:white; padding:15px; margin:10px 0; border-radius:10px; }
+.btn { background:#4caf50; color:white; border:none; cursor:pointer; }
+.topbar { margin-bottom:15px; }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+
+<header>
+<img src="logo2.png" alt="Papa And" style="width:380px; display:block; margin:5px auto;">
+</header>
+
+<div class="container">
+
+<div id="inicioPage">
+<h2>Productos disponibles</h2>
+<div id="productosInicio"></div>
+<button class="btn" onclick="irRegistro('productor')">Registrar Productor</button>
+<button class="btn" onclick="irRegistro('comprador')">Registrar Comprador</button>
+<button class="btn" onclick="irLogin()">Ingresar</button>
+</div>
+
+<div id="registroPage" class="hidden">
+<h2>Registro</h2>
+<input id="regUser" placeholder="Usuario">
+<input id="regPass" type="password" placeholder="Contraseña">
+<input id="regContacto" placeholder="Contacto">
+<button class="btn" onclick="registrar()">Registrar</button>
+<button onclick="volverInicio()">⬅ Volver</button>
+</div>
+
+<div id="loginPage" class="hidden">
+<h2>Ingreso</h2>
+<input id="logUser" placeholder="Usuario">
+<input id="logPass" type="password" placeholder="Contraseña">
+<button class="btn" onclick="login()">Entrar</button>
+<button onclick="volverInicio()">⬅ Volver</button>
+</div>
+
+<div id="productorPage" class="hidden">
+<div class="topbar">
+<button onclick="volverInicio()">🏠 Inicio</button>
+<button onclick="logout()">🚪 Cerrar sesión</button>
+</div>
+<h2>Mis productos</h2>
+<input id="producto" placeholder="Producto">
+<input id="precio" type="number" placeholder="Precio">
+<input id="cantidad" type="number" placeholder="Cantidad">
+<button class="btn" onclick="publicar()">Guardar</button>
+<div id="misProductos"></div>
+</div>
+
+<div id="compradorPage" class="hidden">
+<div class="topbar">
+<button onclick="volverInicio()">🏠 Inicio</button>
+<button onclick="logout()">🚪 Cerrar sesión</button>
+</div>
+<h2>Productos</h2>
+<div id="lista"></div>
+</div>
+
+<div id="compraPage" class="hidden">
+<h2>Finalizar compra</h2>
+<div id="detalleCompra"></div>
+<input id="direccion" placeholder="Dirección">
+<select id="pago">
+<option value="">Medio de pago</option>
+<option>Tarjeta</option>
+<option>Transferencia</option>
+<option>Contraentrega</option>
+</select>
+<button class="btn" onclick="confirmarCompra()">Pagar</button>
+</div>
+
+</div>
+
+<script>
+let productos = JSON.parse(localStorage.getItem('productos')) || [];
+let usuarios = JSON.parse(localStorage.getItem('usuarios')) || [];
+let activo = null;
+let tipo = '';
+let compraActual = null;
+let editIndex = null;
+
+function mostrar(id){
+ document.querySelectorAll('.container > div').forEach(x=>x.classList.add('hidden'));
+ document.getElementById(id).classList.remove('hidden');
+}
+
+function volverInicio(){ mostrar('inicioPage'); cargarInicio(); }
+function irRegistro(t){ tipo=t; mostrar('registroPage'); }
+function irLogin(){ mostrar('loginPage'); }
+function logout(){ activo=null; volverInicio(); }
+
+function registrar(){
+ let u=document.getElementById('regUser').value;
+ let p=document.getElementById('regPass').value;
+ let c=document.getElementById('regContacto').value;
+ usuarios.push({u,p,c,tipo});
+ localStorage.setItem('usuarios', JSON.stringify(usuarios));
+ activo={u,p,c,tipo};
+ if(tipo==='productor'){ mostrar('productorPage'); verMisProductos(); }
+ else { mostrar('compradorPage'); verProductos(); }
+}
+
+function login(){
+ let u=document.getElementById('logUser').value;
+ let p=document.getElementById('logPass').value;
+ let user=usuarios.find(x=>x.u===u && x.p===p);
+ if(!user) return alert('Error');
+ activo=user;
+ if(user.tipo==='productor'){ mostrar('productorPage'); verMisProductos(); }
+ else { mostrar('compradorPage'); verProductos(); }
+}
+
+function publicar(){
+ let prod=document.getElementById('producto').value;
+ let pr=document.getElementById('precio').value;
+ let cant=document.getElementById('cantidad').value;
+
+ if(editIndex !== null){
+   productos[editIndex]={producto:prod,precio:pr,cantidad:cant,vendedor:activo.u,contacto:activo.c};
+   editIndex=null;
+ } else {
+   productos.push({producto:prod,precio:pr,cantidad:cant,vendedor:activo.u,contacto:activo.c});
+ }
+
+ localStorage.setItem('productos', JSON.stringify(productos));
+ document.getElementById('producto').value='';
+ document.getElementById('precio').value='';
+ document.getElementById('cantidad').value='';
+ verMisProductos(); cargarInicio();
+}
+
+function verMisProductos(){
+ let c=document.getElementById('misProductos'); c.innerHTML='';
+ productos.forEach((p,i)=>{
+ if(p.vendedor===activo.u){
+ c.innerHTML+=`<div class='card'>
+Producto: ${p.producto}<br>
+Precio: $${p.precio} por kg<br>
+Cantidad: ${p.cantidad} kg<br><br>
+<button onclick='editar(${i})'>✏ Editar</button>
+<button onclick='eliminar(${i})'>🗑 Eliminar</button>
+</div>`;
+ }
+ });
+}
+
+function editar(i){
+ let p = productos[i];
+ document.getElementById('producto').value = p.producto;
+ document.getElementById('precio').value = p.precio;
+ document.getElementById('cantidad').value = p.cantidad;
+ editIndex = i;
+}
+
+function eliminar(i){
+  productos.splice(i,1);
+  localStorage.setItem('productos', JSON.stringify(productos));
+  verMisProductos();
+  cargarInicio();
+}
+
+
+function verProductos(){
+ let c=document.getElementById('lista'); c.innerHTML='';
+ productos.forEach((p,i)=>{
+ c.innerHTML+=`<div class='card'>
+Producto: ${p.producto}<br>
+Precio: $${p.precio} por kg<br>
+Cantidad: ${p.cantidad} kg<br>
+Usuario: ${p.vendedor}<br>
+Contacto: ${p.contacto}<br>
+<input id='c${i}' type='number' placeholder='Cantidad'>
+<button onclick='comprar(${i})'>Comprar</button>
+</div>`;
+ });
+}
+
+function comprar(i){
+ let cant=parseFloat(document.getElementById('c'+i).value);
+ if(!cant || cant<=0) return alert('Cantidad inválida');
+
+ let producto = productos[i];
+
+ // 🔴 VALIDACIÓN DE STOCK
+ if(cant > producto.cantidad){
+   alert('No hay suficiente cantidad disponible. Stock actual: ' + producto.cantidad + ' kg');
+   return;
+ }
+
+ let total=cant*producto.precio;
+ compraActual={i,cant,total};
+ document.getElementById('detalleCompra').innerHTML=`Producto: ${producto.producto}<br>Cantidad: ${cant} kg<br>Total: $${total}`;
+ mostrar('compraPage');
+}
+
+function confirmarCompra(){
+ let dir=document.getElementById('direccion').value;
+ let pago=document.getElementById('pago').value;
+ if(!dir||!pago) return alert('Completa datos');
+ let p=productos[compraActual.i];
+ p.cantidad-=compraActual.cant;
+ localStorage.setItem('productos', JSON.stringify(productos));
+ alert('Compra exitosa');
+ mostrar('compradorPage');
+ verProductos(); cargarInicio();
+}
+
+function cargarInicio(){
+ let c=document.getElementById('productosInicio'); c.innerHTML='';
+ productos.forEach(p=>{
+ c.innerHTML+=`<div class='card'>
+Producto: ${p.producto}<br>
+Precio: $${p.precio}<br>
+Cantidad: ${p.cantidad} kg
+</div>`;
+ });
+}
+
+cargarInicio();
+</script>
+
+</body>
+</html>
